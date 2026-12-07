@@ -21,11 +21,36 @@ namespace Late.Data
         }
     }
 
+    /// <summary>Partida que no ha llegado al ranking, con el motivo.</summary>
+    public readonly struct RejectedResult
+    {
+        public RunResult Result { get; }
+        public DateTime DateUtc { get; }
+        public string Reason { get; }
+
+        public RejectedResult(RunResult result, DateTime dateUtc, string reason)
+        {
+            Result = result;
+            DateUtc = dateUtc;
+            Reason = reason;
+        }
+    }
+
     /// <summary>Partidas jugadas que aún no ha confirmado el servidor.</summary>
     public interface IPendingResultsStore
     {
         IReadOnlyList<PendingResult> LoadPendingResults();
+
+        /// <summary>Borra las que el servidor ya tiene guardadas.</summary>
         void RemovePendingResults(IEnumerable<int> ids);
+
+        /// <summary>Saca de pendientes las que no se pueden guardar y las conserva en RECHAZADAS con su motivo.</summary>
+        void RejectPendingResults(IEnumerable<KeyValuePair<int, string>> idsAndReasons);
+
+        IReadOnlyList<RejectedResult> LoadRejectedResults();
+
+        /// <summary>Cuando el jugador ya ha visto el aviso.</summary>
+        void ClearRejectedResults();
     }
 
     /// <summary>Ajustes clave-valor (idioma, sesión...).</summary>
@@ -54,6 +79,7 @@ namespace Late.Data
             _db = new SQLiteConnection(databasePath);
             _db.CreateTable<ProgresoRow>();
             _db.CreateTable<PendienteRow>();
+            _db.CreateTable<RechazadaRow>();
             _db.CreateTable<AjusteRow>();
         }
 
@@ -150,13 +176,52 @@ namespace Late.Data
             var results = new List<PendingResult>(rows.Count);
             foreach (PendienteRow row in rows)
             {
-                DateTime date = DateTime.ParseExact(row.Fecha, DateFormat, CultureInfo.InvariantCulture,
-                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
                 results.Add(new PendingResult(row.Id,
-                    new RunResult(row.NivelId, (float)row.TiempoSeg, row.GanoMusica), date));
+                    new RunResult(row.NivelId, (float)row.TiempoSeg, row.GanoMusica), ParseDate(row.Fecha)));
             }
             return results;
         }
+
+        public void RejectPendingResults(IEnumerable<KeyValuePair<int, string>> idsAndReasons)
+        {
+            string now = _utcNow().ToUniversalTime().ToString(DateFormat, CultureInfo.InvariantCulture);
+            _db.RunInTransaction(() =>
+            {
+                foreach (KeyValuePair<int, string> entry in idsAndReasons)
+                {
+                    PendienteRow row = _db.Find<PendienteRow>(entry.Key);
+                    if (row == null) continue;
+                    _db.Insert(new RechazadaRow
+                    {
+                        NivelId = row.NivelId,
+                        TiempoSeg = row.TiempoSeg,
+                        GanoMusica = row.GanoMusica,
+                        Fecha = row.Fecha,
+                        Motivo = entry.Value ?? "",
+                        FechaRechazo = now,
+                    });
+                    _db.Delete<PendienteRow>(row.Id);
+                }
+            });
+        }
+
+        public IReadOnlyList<RejectedResult> LoadRejectedResults()
+        {
+            var rows = _db.Query<RechazadaRow>("SELECT * FROM rechazadas ORDER BY id");
+            var results = new List<RejectedResult>(rows.Count);
+            foreach (RechazadaRow row in rows)
+            {
+                results.Add(new RejectedResult(new RunResult(row.NivelId, (float)row.TiempoSeg, row.GanoMusica),
+                    ParseDate(row.Fecha), row.Motivo));
+            }
+            return results;
+        }
+
+        public void ClearRejectedResults() => _db.DeleteAll<RechazadaRow>();
+
+        private static DateTime ParseDate(string value) =>
+            DateTime.ParseExact(value, DateFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
 
         /// <summary>Borra las partidas que el servidor ya ha confirmado.</summary>
         public void RemovePendingResults(IEnumerable<int> ids)

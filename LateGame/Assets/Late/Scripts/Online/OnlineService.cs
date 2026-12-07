@@ -100,6 +100,16 @@ namespace Late.Online
 
         public int PendingCount => _store?.LoadPendingResults().Count ?? 0;
 
+        /// <summary>Partidas que no han llegado al ranking, con su motivo (se muestran en la cuenta).</summary>
+        public IReadOnlyList<RejectedResult> RejectedResults =>
+            _store?.LoadRejectedResults() ?? (IReadOnlyList<RejectedResult>)Array.Empty<RejectedResult>();
+
+        /// <summary>El jugador ya ha visto el aviso de las rechazadas.</summary>
+        public void ClearRejectedResults() => _store?.ClearRejectedResults();
+
+        /// <summary>Motivo local: partidas de otra cuenta que no se pueden atribuir a la nueva.</summary>
+        public const string OtherAccountReason = "other_account";
+
         public async Task<SyncOutcome> SyncNowAsync()
         {
             if (_uploader == null) return new SyncOutcome(SyncStatus.ServerError, 0);
@@ -124,6 +134,12 @@ namespace Late.Online
             }
 
             if (outcome.Status == SyncStatus.SessionExpired) Session.SignOut();
+            if (outcome.Rejected > 0)
+            {
+                Debug.LogWarning($"[OnlineService] El servidor ha rechazado {outcome.Rejected} partida(s); se guardan en «rechazadas».");
+                // Una victoria rechazada pudo desbloquear un nivel en el dispositivo: manda lo que tiene el servidor.
+                if (!_loadingProgress) _ = LoadProgressAsync(replace: true);
+            }
             if (outcome.Status == SyncStatus.Offline || outcome.Status == SyncStatus.ServerError)
             {
                 _nextRetryTime = Time.unscaledTime + Settings.RetrySeconds;
@@ -167,8 +183,9 @@ namespace Late.Online
             if (switchedAccount && _store != null)
             {
                 // Partidas de otra cuenta que no llegaron a enviarse (su sesión caducó sin conexión):
-                // no se pueden atribuir a esta cuenta.
-                _store.RemovePendingResults(_store.LoadPendingResults().Select(p => p.Id));
+                // no se pueden atribuir a esta cuenta. No se pierden sin avisar: pasan a rechazadas.
+                _store.RejectPendingResults(_store.LoadPendingResults()
+                    .Select(p => new KeyValuePair<int, string>(p.Id, OtherAccountReason)));
             }
             await SyncAndLoadProgressAsync(switchedAccount);
         }
@@ -184,7 +201,24 @@ namespace Late.Online
         /// </summary>
         private async Task SyncAndLoadProgressAsync(bool switchedAccount)
         {
-            await SyncNowAsync();
+            _loadingProgress = true;
+            try
+            {
+                SyncOutcome outcome = await SyncNowAsync();
+                // Si hubo rechazos, el progreso del servidor sustituye al local (ver SyncNowAsync).
+                await LoadProgressAsync(replace: switchedAccount || outcome.Rejected > 0);
+            }
+            finally
+            {
+                _loadingProgress = false;
+            }
+        }
+
+        private bool _loadingProgress;
+
+        /// <summary>Trae el progreso de la cuenta y lo aplica (ver <see cref="AccountProgress.Apply"/>).</summary>
+        private async Task LoadProgressAsync(bool replace)
+        {
             if (_store == null || !Session.IsLoggedIn) return;
 
             ApiResult<ProgressResponse> progress = await Api.GetProgressAsync(Session.Token);
@@ -193,13 +227,7 @@ namespace Late.Online
                 if (progress.Status == 401) Session.SignOut();
                 return; // sin conexión: se juega con el progreso local y se reintenta al volver a entrar
             }
-
-            var bestTimes = new Dictionary<int, double>();
-            foreach (LevelProgress level in progress.Data.Levels)
-            {
-                if (level.BestSeconds.HasValue) bestTimes[level.LevelOrder] = level.BestSeconds.Value;
-            }
-            _store.ApplyAccountProgress(progress.Data.HighestUnlockedLevel, bestTimes, replace: switchedAccount);
+            AccountProgress.Apply(_store, progress.Data, replace);
             _store.SaveSetting(ProgressOwnerKey, Session.UserName);
 
             if (LevelManager.Instance != null) LevelManager.Instance.ReloadProgress();

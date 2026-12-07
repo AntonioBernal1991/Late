@@ -30,18 +30,37 @@ namespace Late.Tests
                 var set = new HashSet<int>(ids);
                 Pending.RemoveAll(p => set.Contains(p.Id));
             }
+
+            public readonly List<RejectedResult> Rejected = new List<RejectedResult>();
+
+            public void RejectPendingResults(IEnumerable<KeyValuePair<int, string>> idsAndReasons)
+            {
+                foreach (KeyValuePair<int, string> entry in idsAndReasons.ToList())
+                {
+                    PendingResult p = Pending.First(x => x.Id == entry.Key);
+                    Rejected.Add(new RejectedResult(p.Result, p.DateUtc, entry.Value));
+                    Pending.Remove(p);
+                }
+            }
+
+            public IReadOnlyList<RejectedResult> LoadRejectedResults() => Rejected.ToList();
+            public void ClearRejectedResults() => Rejected.Clear();
         }
+
+        /// <summary>Respuesta del servidor cuando las guarda todas.</summary>
+        private static ApiResult<SubmitRunsResponse> AcceptAll(SubmitRunsRequest request) =>
+            ApiResult<SubmitRunsResponse>.Success(200, new SubmitRunsResponse { Accepted = request.Runs.Count });
 
         private class FakeRunsApi : IRunsApi
         {
             public readonly List<SubmitRunsRequest> Requests = new List<SubmitRunsRequest>();
-            public Func<int, ApiResult<SubmitRunsResponse>> Respond =
-                _ => ApiResult<SubmitRunsResponse>.Success(200, new SubmitRunsResponse());
+            /// <summary>(número de llamada, petición) → respuesta. Por defecto las acepta todas.</summary>
+            public Func<int, SubmitRunsRequest, ApiResult<SubmitRunsResponse>> Respond = (_, request) => AcceptAll(request);
 
             public Task<ApiResult<SubmitRunsResponse>> SubmitRunsAsync(string token, SubmitRunsRequest request)
             {
                 Requests.Add(request);
-                return Task.FromResult(Respond(Requests.Count));
+                return Task.FromResult(Respond(Requests.Count, request));
             }
         }
 
@@ -107,8 +126,8 @@ namespace Late.Tests
             var api = new FakeRunsApi
             {
                 // El primer lote llega; en el segundo se corta la conexión.
-                Respond = call => call == 1
-                    ? ApiResult<SubmitRunsResponse>.Success(200, new SubmitRunsResponse())
+                Respond = (call, request) => call == 1
+                    ? AcceptAll(request)
                     : ApiResult<SubmitRunsResponse>.Failure(0, "error.network")
             };
 
@@ -123,7 +142,7 @@ namespace Late.Tests
         public void TokenCaducado_SesionCaducadaYNoSeBorraNada()
         {
             FakePendingStore store = StoreWith(5);
-            var api = new FakeRunsApi { Respond = _ => ApiResult<SubmitRunsResponse>.Failure(401, "error.sessionExpired") };
+            var api = new FakeRunsApi { Respond = (_, __) => ApiResult<SubmitRunsResponse>.Failure(401, "error.sessionExpired") };
 
             SyncOutcome outcome = Sync(new PendingResultsUploader(store, api));
 
@@ -142,6 +161,84 @@ namespace Late.Tests
 
             Assert.AreEqual(SyncStatus.ServerError, outcome.Status);
             Assert.AreEqual(1, api.Requests.Count);
+        }
+
+        [Test]
+        public void RechazadasPorElServidor_NoSePierden_PasanARechazadasConSuMotivo()
+        {
+            FakePendingStore store = StoreWith(4);
+            var api = new FakeRunsApi
+            {
+                // El servidor guarda la 1ª y la 3ª; la 2ª es imposible y la 4ª es de un nivel bloqueado.
+                Respond = (_, request) => ApiResult<SubmitRunsResponse>.Success(200, new SubmitRunsResponse
+                {
+                    Accepted = 2,
+                    Rejected = 2,
+                    RejectedRuns = new List<RejectedRun>
+                    {
+                        new RejectedRun { Index = 1, Reason = RejectReasons.TooFast },
+                        new RejectedRun { Index = 3, Reason = RejectReasons.LevelLocked },
+                    }
+                })
+            };
+
+            SyncOutcome outcome = Sync(new PendingResultsUploader(store, api));
+
+            Assert.AreEqual(SyncStatus.Done, outcome.Status);
+            Assert.AreEqual(2, outcome.Sent);
+            Assert.AreEqual(2, outcome.Rejected);
+            Assert.AreEqual(0, store.Pending.Count);
+            CollectionAssert.AreEqual(new[] { 2, 4 }, store.Rejected.Select(r => (int)(r.Result.ElapsedSeconds - 50f)));
+            CollectionAssert.AreEqual(new[] { RejectReasons.TooFast, RejectReasons.LevelLocked }, store.Rejected.Select(r => r.Reason));
+        }
+
+        [Test]
+        public void RespuestaQueNoCuadra_NoSeBorraNiSeRechazaNada()
+        {
+            FakePendingStore store = StoreWith(3);
+            var api = new FakeRunsApi
+            {
+                // Dice que rechaza una pero no cuál: no se puede saber qué partida descartar.
+                Respond = (_, __) => ApiResult<SubmitRunsResponse>.Success(200, new SubmitRunsResponse { Accepted = 2, Rejected = 1 })
+            };
+
+            SyncOutcome outcome = Sync(new PendingResultsUploader(store, api));
+
+            Assert.AreEqual(SyncStatus.ServerError, outcome.Status);
+            Assert.AreEqual(3, store.Pending.Count);
+            Assert.AreEqual(0, store.Rejected.Count);
+        }
+
+        [Test]
+        public void AvisoDeRechazadas_MotivoTraducidoYLasMasRecientesPrimero()
+        {
+            Late.Localization.Localization.Load(Late.Localization.Language.Spanish);
+            var rejected = new List<RejectedResult>
+            {
+                new RejectedResult(new RunResult(0, 12f, true), Day, RejectReasons.TooFast),
+                new RejectedResult(new RunResult(1, 50f, true), Day, RejectReasons.LevelLocked),
+                new RejectedResult(new RunResult(1, 60f, false), Day, "motivo_nuevo"),
+                new RejectedResult(new RunResult(0, 70f, false), Day, OnlineService.OtherAccountReason),
+            };
+
+            string text = OnlineMenu.FormatRejected(rejected, maxLines: 3);
+
+            Assert.AreEqual(
+                "partidas que no entran en el ranking: 4\n" +
+                "Run0  70.00s  de otra cuenta\n" +
+                "Run1  60.00s  motivo desconocido\n" +
+                "Run1  50.00s  nivel bloqueado\n" +
+                "y 1 más", text);
+            Assert.AreEqual("", OnlineMenu.FormatRejected(new List<RejectedResult>()));
+        }
+
+        [Test]
+        public void TodosLosMotivosDelServidorTienenTexto()
+        {
+            foreach (string reason in typeof(RejectReasons).GetFields().Select(f => (string)f.GetValue(null)))
+            {
+                Assert.IsTrue(Late.Localization.Strings.Keys.Contains("reject." + reason), reason);
+            }
         }
 
         [Test]

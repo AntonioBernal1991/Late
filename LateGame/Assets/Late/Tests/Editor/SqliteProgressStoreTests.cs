@@ -127,6 +127,31 @@ namespace Late.Tests
         }
 
         [Test]
+        public void LasRechazadasNoSeBorran_PasanARechazadasConSuMotivo()
+        {
+            _store.SaveRunResult(new RunResult(0, 58f, true));
+            _store.SaveRunResult(new RunResult(1, 3f, true));
+            var pending = _store.LoadPendingResults();
+
+            _store.RejectPendingResults(new[] { new KeyValuePair<int, string>(pending[1].Id, "too_fast") });
+            Reopen();
+
+            Assert.AreEqual(1, _store.LoadPendingResults().Count);
+            var rejected = _store.LoadRejectedResults();
+            Assert.AreEqual(1, rejected.Count);
+            Assert.AreEqual(1, rejected[0].Result.RunIndex);
+            Assert.AreEqual(3f, rejected[0].Result.ElapsedSeconds, 1e-4f);
+            Assert.IsTrue(rejected[0].Result.BeatTheMusic);
+            Assert.AreEqual(FixedNow, rejected[0].DateUtc);
+            Assert.AreEqual("too_fast", rejected[0].Reason);
+
+            // Cuando el jugador ha visto el aviso.
+            _store.ClearRejectedResults();
+            Assert.AreEqual(0, _store.LoadRejectedResults().Count);
+            Assert.AreEqual(1, _store.LoadPendingResults().Count);
+        }
+
+        [Test]
         public void AjustesSeGuardanYSeSobrescriben()
         {
             Assert.AreEqual("es", _store.LoadSetting("idioma", "es"));

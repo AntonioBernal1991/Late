@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
+using Late.Data;
 using Late.Localization;
 using Late.Shared;
 using TMPro;
@@ -42,6 +44,8 @@ namespace Late.Online
         private Button _submitButton;
         private TextMeshProUGUI _loggedAs;
         private TextMeshProUGUI _pending;
+        private GameObject _rejectedBox;
+        private TextMeshProUGUI _rejected;
         private TextMeshProUGUI _accountStatus;
         private TextMeshProUGUI _accountEntry;
 
@@ -199,6 +203,12 @@ namespace Late.Online
             _loggedIn = loggedIn.gameObject;
             _loggedAs = _ui.Text(loggedIn, "");
             _pending = _ui.Text(loggedIn, "", UiKit.TextSize, UiKit.Dim);
+
+            // Partidas rechazadas por el servidor: se avisa con el motivo hasta que el jugador lo confirma.
+            RectTransform rejectedBox = UiKit.Stack(loggedIn, "Rejected", vertical: true, spacing: 8f);
+            _rejectedBox = rejectedBox.gameObject;
+            _rejected = _ui.Text(rejectedBox, "", UiKit.SmallTextSize, UiKit.Red);
+            _ui.Button(rejectedBox, "account.rejected.ok", DismissRejected, UiKit.SmallTextSize);
             _ui.Button(loggedIn, "account.syncNow", SyncNow);
             _ui.Button(loggedIn, "account.logout", Logout);
 
@@ -235,7 +245,40 @@ namespace Late.Online
             {
                 _loggedAs.text = L10n.Format("account.loggedAs", _service.Session.UserName);
                 _pending.text = L10n.Format("account.pending", _service.PendingCount);
+                IReadOnlyList<RejectedResult> rejected = _service.RejectedResults;
+                _rejectedBox.SetActive(rejected.Count > 0);
+                _rejected.text = FormatRejected(rejected);
             }
+        }
+
+        private void DismissRejected()
+        {
+            _service.ClearRejectedResults();
+            RefreshAccount();
+        }
+
+        /// <summary>Cuántas hay y una línea por partida (nivel, tiempo, motivo); las más recientes primero.</summary>
+        public static string FormatRejected(IReadOnlyList<RejectedResult> rejected, int maxLines = 3)
+        {
+            if (rejected == null || rejected.Count == 0) return "";
+
+            var text = new StringBuilder(L10n.Format("account.rejected", rejected.Count));
+            for (int i = rejected.Count - 1; i >= 0 && i >= rejected.Count - maxLines; i--)
+            {
+                RejectedResult r = rejected[i];
+                text.Append('\n').Append("Run").Append(r.Result.RunIndex).Append("  ")
+                    .Append(r.Result.ElapsedSeconds.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)).Append("s  ")
+                    .Append(ReasonText(r.Reason));
+            }
+            if (rejected.Count > maxLines) text.Append('\n').Append(L10n.Format("account.rejected.more", rejected.Count - maxLines));
+            return text.ToString();
+        }
+
+        /// <summary>Texto del motivo; uno que el juego no conoce (servidor más nuevo) sale como «motivo desconocido».</summary>
+        public static string ReasonText(string reason)
+        {
+            string key = "reject." + reason;
+            return Strings.Keys.Contains(key) ? L10n.Get(key) : L10n.Get("reject.unknown");
         }
 
         private async void Submit()
@@ -284,6 +327,7 @@ namespace Late.Online
             if (outcome.Status == SyncStatus.Offline) ShowError("error.network", 0);
             else if (outcome.Status == SyncStatus.SessionExpired) ShowError("error.sessionExpired", 401);
             else if (outcome.Status == SyncStatus.ServerError) ShowError("error.unknown", 500);
+            else if (outcome.Rejected > 0) ShowError("account.syncedRejected", 0, outcome.Sent, outcome.Rejected);
             else _accountStatus.text = L10n.Format("account.synced", outcome.Sent);
         }
 
@@ -300,10 +344,11 @@ namespace Late.Online
             _accountStatus.text = key == null ? "" : L10n.Get(key);
         }
 
-        private void ShowError(string key, int status)
+        private void ShowError(string key, int status, params object[] args)
         {
             SetStatus(key, true);
             if (key == "error.unknown") _accountStatus.text = L10n.Format(key, status);
+            else if (args.Length > 0) _accountStatus.text = L10n.Format(key, args);
         }
 
         // ---------- Ranking (CU-05) ----------

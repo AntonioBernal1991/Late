@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Late.Online;
 using Late.Shared;
@@ -38,21 +39,38 @@ namespace Late.Tests
             }));
             Assert.IsTrue(auth.Ok, auth.ErrorKey);
 
-            // Un tiempo imposible de batir para salir primero en el ranking de Run1.
-            var run = new RunSubmission { LevelOrder = 1, ElapsedSeconds = 0.01, BeatTheMusic = true, PlayedAtUtc = DateTime.UtcNow };
-            var request = new SubmitRunsRequest { Runs = { run } };
+            // Trampa: ganar Run1 en 0,01 s sin haber ganado Run0. El servidor la rechaza con su motivo.
+            DateTime now = DateTime.UtcNow;
+            var cheat = new SubmitRunsRequest
+            {
+                Runs = { new RunSubmission { LevelOrder = 1, ElapsedSeconds = 0.01, BeatTheMusic = true, PlayedAtUtc = now.AddMinutes(-10) } }
+            };
+            ApiResult<SubmitRunsResponse> rejected = Run(() => _client.SubmitRunsAsync(auth.Data.Token, cheat));
+            Assert.IsTrue(rejected.Ok, rejected.ErrorKey);
+            Assert.AreEqual(0, rejected.Data.Accepted);
+            Assert.AreEqual(RejectReasons.TooFast, rejected.Data.RejectedRuns.Single().Reason);
+
+            // Partidas posibles: ganar Run0 desbloquea Run1 en el mismo envío. Reenviarlas no duplica.
+            var request = new SubmitRunsRequest
+            {
+                Runs =
+                {
+                    new RunSubmission { LevelOrder = 0, ElapsedSeconds = 95.5, BeatTheMusic = true, PlayedAtUtc = now.AddMinutes(-5) },
+                    new RunSubmission { LevelOrder = 1, ElapsedSeconds = 60.25, BeatTheMusic = true, PlayedAtUtc = now.AddMinutes(-2) },
+                }
+            };
             ApiResult<SubmitRunsResponse> first = Run(() => _client.SubmitRunsAsync(auth.Data.Token, request));
             ApiResult<SubmitRunsResponse> again = Run(() => _client.SubmitRunsAsync(auth.Data.Token, request));
 
-            Assert.AreEqual(1, first.Data.Accepted);
-            Assert.AreEqual(1, again.Data.AlreadyStored);
+            Assert.AreEqual(2, first.Data.Accepted);
+            Assert.AreEqual(2, again.Data.AlreadyStored);
 
             // Ganar Run1 deja desbloqueado el siguiente en la cuenta, se juegue donde se juegue.
             ApiResult<ProgressResponse> progress = Run(() => _client.GetProgressAsync(auth.Data.Token));
             Assert.IsTrue(progress.Ok, progress.ErrorKey);
             Assert.AreEqual(2, progress.Data.HighestUnlockedLevel);
 
-            ApiResult<RankingResponse> ranking = Run(() => _client.GetRankingAsync(1));
+            ApiResult<RankingResponse> ranking = Run(() => _client.GetRankingAsync(1, top: 100));
             Assert.IsTrue(ranking.Ok);
             Assert.IsTrue(ranking.Data.Entries.Exists(e => e.UserName == name), "El jugador debería estar en el ranking");
         }
