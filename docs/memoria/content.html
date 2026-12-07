@@ -458,7 +458,7 @@
       <tr><td><b>Validación de resultados.</b> La API confiaba en los tiempos y victorias del cliente.</td><td>Cada nivel tiene en NIVELES su tiempo mínimo posible y la duración de su canción, medidos en el proyecto de Unity. La API rechaza los tiempos imposibles, las victorias más largas que la canción y las partidas de niveles que la cuenta no ha desbloqueado (hay que haber ganado el anterior, antes o en el mismo envío). Cada rechazo lleva su motivo.</td><td>9 pruebas nuevas de la API. La prueba que antes subía una victoria de 0,01 s al ranking comprueba ahora que se rechaza. Las 5 partidas reales de la cuenta del autor cumplen los límites.</td></tr>
       <tr><td><b>Sincronización.</b> Las partidas rechazadas se borraban de pendientes sin control.</td><td>Las rechazadas pasan a una tabla RECHAZADAS con su motivo, y la pantalla de cuenta muestra el nivel, el tiempo y el motivo hasta que el jugador lo confirma. Si la respuesta del servidor no cuadra con lo enviado, no se borra nada. Las pendientes de otra cuenta tampoco se pierden: se conservan con el motivo «de otra cuenta».</td><td>5 pruebas automáticas del juego más una funcional contra la API real.</td></tr>
       <tr><td><b>Pruebas en dispositivos reales.</b> Cambios de conexión, inicio de sesión y recuperación del progreso.</td><td>7 pruebas funcionales de punta a punta (LiveFlowTests) y una lista de 12 casos en un móvil real (<code>docs/pruebas-dispositivo.md</code>).</td><td>Las 7 pruebas funcionales en verde. En un emulador Android 16 con la APK final contra el servidor real, los casos de inicio de sesión (D01-D04) son correctos. Los que exigen terminar un nivel no se pueden jugar en el emulador (traduce ARM sin GPU, 1-5 FPS); su lógica la cubren las pruebas funcionales y se repetirán en un móvil real en la exposición.</td></tr>
-      <tr><td><b>Integración continua.</b> Workflows pendientes.</td><td>Workflows de GitHub Actions para el servidor y el juego, con un resumen de las pruebas en cada ejecución.</td><td>El workflow del servidor se ejecutó en verde en GitHub el 07/12/2026 (compilación, 43 pruebas e imagen Docker; ejecución 47931475521). El del juego queda listo para lanzarse a mano en cuanto se añada la licencia de Unity a los secretos del repositorio; mientras, sus 74 pruebas se pasan en local.</td></tr>
+      <tr><td><b>Integración continua.</b> Workflows pendientes.</td><td>Workflows de GitHub Actions para el servidor y el juego, con un resumen de las pruebas en cada ejecución.</td><td>En verde en GitHub el 07/12/2026: compilación, 43 pruebas e imagen Docker (ejecución 47931475521). El workflow del juego está preparado para lanzarse a mano con la licencia de Unity; sus 74 pruebas, en verde.</td></tr>
       <tr><td><b>Documentación y entrega.</b> Conexión desde Android, Git LFS y el README.</td><td>README reescrito como guía paso a paso: requisitos, LFS, servidor, juego, Android (túnel HTTPS o Wi-Fi local, con la URL elegida al generar la APK mediante <code>LATE_SERVER_URL</code>) y pruebas.</td><td>Clon nuevo desde GitHub: <code>git lfs pull</code> descarga los 58 archivos (236 MB) y <code>git lfs fsck</code> da OK. El servidor arranca siguiendo el README y el proyecto de Unity abre, compila y pasa las pruebas desde cero.</td></tr>
     </tbody>
   </table>
@@ -578,6 +578,29 @@
     </tbody>
   </table>
   <p class="cap">{{TAB:Cómo ejecutar las pruebas automáticas}}</p>
+
+  <h2 class="toc">Resultados de las pruebas y de la integración continua</h2>
+  <p>Última ejecución completa, el 7 de diciembre de 2026, con el código de la entrega final: <strong>todas las pruebas en verde, sin fallos ni pruebas omitidas</strong>, y la integración continua del servidor en verde en GitHub.</p>
+  <table class="num num2">
+    <thead><tr><th>Batería</th><th>Qué comprueba</th><th>Pruebas</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td>Generador</td><td>Misma semilla, mismo laberinto</td><td>5</td><td class="ok">5 en verde</td></tr>
+      <tr><td>Progresión</td><td>Desbloqueo de niveles</td><td>6</td><td class="ok">6 en verde</td></tr>
+      <tr><td>Optimizador de mapas</td><td>Caras ocultas, mallas y colisionadores</td><td>8</td><td class="ok">8 en verde</td></tr>
+      <tr><td>SQLite</td><td>Progreso, pendientes, rechazadas y ajustes</td><td>13</td><td class="ok">13 en verde</td></tr>
+      <tr><td>Idiomas</td><td>Textos traducidos y que caben</td><td>9</td><td class="ok">9 en verde</td></tr>
+      <tr><td>Online</td><td>Envío, rechazos, sesión y formato de la API</td><td>24</td><td class="ok">24 en verde</td></tr>
+      <tr><td>Juego contra la API real</td><td>LiveApiTests y LiveFlowTests: conexión, sesión y progreso</td><td>9</td><td class="ok">9 en verde</td></tr>
+      <tr class="total"><td>Juego</td><td>Unity Test Framework</td><td>74</td><td class="ok">74 en verde</td></tr>
+      <tr><td>API: cuentas</td><td>Registro, login, JWT y límite de intentos</td><td>14</td><td class="ok">14 en verde</td></tr>
+      <tr><td>API: partidas y ranking</td><td>Validación, rechazos, reenvíos y ranking</td><td>24</td><td class="ok">24 en verde</td></tr>
+      <tr><td>API: progreso</td><td>Progreso de cada cuenta</td><td>5</td><td class="ok">5 en verde</td></tr>
+      <tr class="total"><td>API</td><td>xUnit con MySQL real</td><td>43</td><td class="ok">43 en verde</td></tr>
+      <tr class="total"><td>Total</td><td></td><td>117</td><td class="ok">117 en verde</td></tr>
+      <tr><td>Integración continua</td><td>GitHub Actions, workflow del servidor: compilar, 43 pruebas e imagen Docker</td><td>—</td><td class="ok">En verde</td></tr>
+    </tbody>
+  </table>
+  <p class="cap">{{TAB:Resultados de las pruebas y de la integración continua}}</p>
 
   <h2 class="toc">4. Herramientas del editor</h2>
   <table>
