@@ -10,10 +10,16 @@ namespace Late.EditorTools
     /// Builds del juego desde el menú Late › Builds o desde la línea de comandos:
     ///   Unity -batchmode -quit -projectPath LateGame -executeMethod Late.EditorTools.LateBuilds.BuildAndroid
     /// Se guardan en LateGame/Builds/ (fuera de git).
+    ///
+    /// La URL del servidor que lleva la build es la de Resources/LateOnlineSettings (Server Url). Con la
+    /// variable de entorno LATE_SERVER_URL se usa otra solo para esa build, sin cambiar el asset:
+    ///   LATE_SERVER_URL=https://mi-servidor.example Unity -batchmode ... BuildAndroid
     /// </summary>
     public static class LateBuilds
     {
         private const string OutputRoot = "Builds";
+        private const string SettingsPath = "Assets/Late/Resources/LateOnlineSettings.asset";
+        public const string ServerUrlVariable = "LATE_SERVER_URL";
 
         [MenuItem("Late/Builds/Android (desarrollo: permite HTTP para probar con el servidor local)")]
         public static void BuildAndroidDevelopment()
@@ -22,26 +28,61 @@ namespace Late.EditorTools
             // solo en esta build de desarrollo; la build final sigue exigiendo HTTPS.
             InsecureHttpOption previous = PlayerSettings.insecureHttpOption;
             PlayerSettings.insecureHttpOption = InsecureHttpOption.DevelopmentOnly;
+            bool ok;
             try
             {
-                Build(BuildTarget.Android, Path.Combine(OutputRoot, "Android", "Late-dev.apk"),
+                ok = Build(BuildTarget.Android, Path.Combine(OutputRoot, "Android", "Late-dev.apk"),
                     BuildOptions.Development);
             }
             finally
             {
                 PlayerSettings.insecureHttpOption = previous;
             }
+            ExitIfFailed(ok);
         }
 
         [MenuItem("Late/Builds/Android")]
         public static void BuildAndroid() =>
-            Build(BuildTarget.Android, Path.Combine(OutputRoot, "Android", "Late.apk"), BuildOptions.None);
+            ExitIfFailed(Build(BuildTarget.Android, Path.Combine(OutputRoot, "Android", "Late.apk"), BuildOptions.None));
 
         [MenuItem("Late/Builds/Windows")]
         public static void BuildWindows() =>
-            Build(BuildTarget.StandaloneWindows64, Path.Combine(OutputRoot, "Windows", "Late.exe"), BuildOptions.None);
+            ExitIfFailed(Build(BuildTarget.StandaloneWindows64, Path.Combine(OutputRoot, "Windows", "Late.exe"), BuildOptions.None));
 
-        private static void Build(BuildTarget target, string path, BuildOptions options)
+        /// <summary>Desde la línea de comandos, una build fallida termina con código 1 (después de dejar todo como estaba).</summary>
+        private static void ExitIfFailed(bool ok)
+        {
+            if (!ok && Application.isBatchMode) EditorApplication.Exit(1);
+        }
+
+        private static bool Build(BuildTarget target, string path, BuildOptions options)
+        {
+            string url = System.Environment.GetEnvironmentVariable(ServerUrlVariable);
+            if (string.IsNullOrWhiteSpace(url)) return BuildPlayer(target, path, options);
+
+            // Otra URL solo para esta build: se cambia el asset y se deja como estaba al terminar.
+            var settings = new SerializedObject(AssetDatabase.LoadAssetAtPath<ScriptableObject>(SettingsPath));
+            SerializedProperty serverUrl = settings.FindProperty("serverUrl");
+            string previous = serverUrl.stringValue;
+            serverUrl.stringValue = url.Trim().TrimEnd('/');
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Builds] Servidor de esta build: {serverUrl.stringValue}");
+            try
+            {
+                return BuildPlayer(target, path, options);
+            }
+            finally
+            {
+                settings.Update();
+                serverUrl.stringValue = previous;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                AssetDatabase.SaveAssets();
+            }
+        }
+
+        /// <summary>Genera la build y escribe el resumen en el log. Devuelve si ha salido bien.</summary>
+        private static bool BuildPlayer(BuildTarget target, string path, BuildOptions options)
         {
             string[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -62,12 +103,10 @@ namespace Late.EditorTools
             {
                 Debug.Log(message);
                 if (!Application.isBatchMode) EditorUtility.RevealInFinder(path);
+                return true;
             }
-            else
-            {
-                Debug.LogError(message);
-                if (Application.isBatchMode) EditorApplication.Exit(1);
-            }
+            Debug.LogError(message);
+            return false;
         }
     }
 }

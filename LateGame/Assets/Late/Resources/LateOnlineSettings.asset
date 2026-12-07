@@ -15,4 +15,6 @@ MonoBehaviour:
   serverUrl: http://localhost:5080
   retrySeconds: 60
   menuObjectName: Menu
+  hiddenWhileActive:
+  - Intro Image
   font: {fileID: 11400000, guid: bed5f1ea89c8acf42a6f8421c2d76497, type: 2}
