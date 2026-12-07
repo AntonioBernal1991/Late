@@ -4,10 +4,8 @@
     "7": 12,
     "8": 25,
     "9": 18,
-    "10": 22
+    "10": 30
   },
-  "en_curso": [
-    "10"
-  ],
-  "desviaciones": "La parte de datos y online se cerró por debajo de lo previsto: SQLite 8 horas menos, el servidor 15 y el login, ranking e idiomas 12. La estimación era prudente porque eran tecnologías nuevas en el proyecto, pero el diseño previo las simplificó: IProgressStore y RunResult permitieron añadir SQLite sin tocar el juego, SQLite-net y ASP.NET Core resolvieron gran parte del acceso a datos y la autenticación, y los contratos de shared/ evitaron duplicar código entre el juego y el servidor. La fase 10 sigue en curso: quedan unas 8 de sus 30 horas para la integración continua. Hasta esta entrega el proyecto suma 166 de las 213 horas estimadas."
+  "en_curso": [],
+  "desviaciones": "La parte de datos y online se cerró por debajo de lo previsto: SQLite 8 horas menos, el servidor 15 y el login, ranking e idiomas 12. La estimación era prudente porque eran tecnologías nuevas en el proyecto, pero el diseño previo las simplificó: IProgressStore y RunResult permitieron añadir SQLite sin tocar el juego, SQLite-net y ASP.NET Core resolvieron gran parte del acceso a datos y la autenticación, y los contratos de shared/ evitaron duplicar código entre el juego y el servidor. La fase 10 se ajustó a lo previsto: las horas que sobraron de la integración continua se dedicaron a atender la revisión de la entrega parcial (validación en el servidor, partidas rechazadas, pruebas funcionales y README). En total el proyecto ha requerido 174 horas frente a las 213 estimadas (−39 h)."
 }

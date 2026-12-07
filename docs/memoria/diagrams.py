@@ -135,11 +135,11 @@ def class_online():
     s, os_ = uml(10, 30, 250, "OnlineService", "MonoBehaviour", ["+ Session : AccountSession", "+ Api : LateApiClient"], ["+ SyncNowAsync()", "+ LoginAsync() / RegisterAsync()", "+ LogoutAsync()"]); b.append(s)
     s, om = uml(10, bottom(os_) + 48, 250, "OnlineMenu", "MonoBehaviour", ["- _accountPanel, _rankingPanel"], ["- Update(): cuenta obligatoria", "- Submit()", "- OpenRanking()"]); b.append(s)
     s, acc = uml(290, 30, 210, "AccountSession", None, ["+ Token, UserName"], ["+ IsLoggedIn : bool", "+ SignIn() / SignOut()"]); b.append(s)
-    s, up = uml(290, bottom(acc) + 24, 210, "PendingResultsUploader", None, ["- _store, _api"], ["+ SyncAsync(token)"]); b.append(s)
+    s, up = uml(290, bottom(acc) + 24, 210, "PendingResultsUploader", None, ["- _store, _api"], ["+ SyncAsync(token)", "  rechazadas → RECHAZADAS"]); b.append(s)
     s, api = uml(290, bottom(up) + 34, 210, "LateApiClient", "IRunsApi", [], ["+ LoginAsync()", "+ SubmitRunsAsync()", "+ GetRankingAsync()", "+ GetProgressAsync()"]); b.append(s)
     sx, sw = 545, 205
     s, au = uml(sx, 46, sw, "AuthController", None, [], ["+ Register()", "+ Login()"]); b.append(s)
-    s, ru = uml(sx, bottom(au) + 12, sw, "RunsController", None, [], ["+ Submit()"]); b.append(s)
+    s, ru = uml(sx, bottom(au) + 12, sw, "RunsController", None, [], ["+ Submit()", "- Validate(): tiempo, música,", "  nivel desbloqueado"]); b.append(s)
     s, le = uml(sx, bottom(ru) + 12, sw, "LevelsController", None, [], ["+ GetLevels()", "+ GetRanking()"]); b.append(s)
     s, pr = uml(sx, bottom(le) + 12, sw, "ProgressController", None, [], ["+ Get()"]); b.append(s)
     s, dbx = uml(sx, bottom(pr) + 34, sw, "LateDbContext", "DbContext", ["Users, Levels, Runs"], []); b.append(s)
@@ -206,7 +206,7 @@ def er():
                 + text(cx, 66, label, 11, fill=INK, anchor="middle"))
     b.append(entity(20, "USUARIO", [("id", True), ("nombre", False), ("email", False), ("password_hash", False), ("fecha_alta", False)]))
     b.append(entity(310, "PARTIDA", [("id", True), ("tiempo_seg", False), ("gano_musica", False), ("fecha", False)]))
-    b.append(entity(600, "NIVEL", [("id", True), ("nombre", False), ("orden", False)]))
+    b.append(entity(600, "NIVEL", [("id", True), ("nombre", False), ("orden", False), ("min_seg", False), ("musica_seg", False)]))
     b.append(diamond(235, "juega"))
     b.append(diamond(525, "es de"))
     for x1, x2 in ((160, 185), (285, 310), (450, 475), (575, 600)):
@@ -240,20 +240,23 @@ def table(x, y, w, name, rows):
 def db():
     b = [f"<rect x='8' y='8' width='744' height='212' rx='6' fill='none' stroke='{LINE}' stroke-dasharray='5 4'/>",
          text(20, 26, "MySQL 8.4 · servidor", 11, "bold", TEAL),
-         f"<rect x='8' y='236' width='744' height='150' rx='6' fill='none' stroke='{LINE}' stroke-dasharray='5 4'/>",
+         f"<rect x='8' y='236' width='744' height='188' rx='6' fill='none' stroke='{LINE}' stroke-dasharray='5 4'/>",
          text(20, 254, "SQLite · dispositivo del jugador", 11, "bold", TEAL)]
     s, u = table(20, 36, 230, "usuarios", [("id", "INT", "PK"), ("nombre", "VARCHAR(30)", "UQ"), ("email", "VARCHAR(100)", "UQ"), ("password_hash", "VARCHAR(255)", ""), ("fecha_alta", "DATETIME(3)", "")]); b.append(s)
     s, p = table(275, 36, 230, "partidas", [("id", "INT", "PK"), ("usuario_id", "INT", "FK"), ("nivel_id", "INT", "FK"), ("tiempo_seg", "DECIMAL(6,2)", ""), ("gano_musica", "TINYINT(1)", ""), ("fecha", "DATETIME(3)", "")]); b.append(s)
-    s, n = table(530, 36, 210, "niveles", [("id", "INT", "PK"), ("nombre", "VARCHAR(30)", ""), ("orden", "INT", "UQ")]); b.append(s)
+    s, n = table(530, 36, 210, "niveles", [("id", "INT", "PK"), ("nombre", "VARCHAR(30)", ""), ("orden", "INT", "UQ"), ("min_seg", "DECIMAL(6,2)", ""), ("musica_seg", "DECIMAL(6,2)", "")]); b.append(s)
     b.append(text(390, 200, "UNIQUE (usuario_id, nivel_id, fecha)", 9.5, fill=QUIET, anchor="middle", italic=True))
     b.append(line(250, 69, 275, 87, "none"))
     b.append(text(257, 64, "1", 10, "bold", TEAL)); b.append(text(266, 94, "N", 10, "bold", TEAL))
     b.append(line(530, 69, 505, 105, "none"))
     b.append(text(518, 64, "1", 10, "bold", TEAL)); b.append(text(510, 118, "N", 10, "bold", TEAL))
-    s, _ = table(20, 266, 230, "progreso", [("nivel_id", "INTEGER", "PK"), ("desbloqueado", "INTEGER", ""), ("mejor_tiempo", "REAL", "")]); b.append(s)
-    s, _ = table(275, 266, 230, "pendientes", [("id", "INTEGER", "PK"), ("nivel_id", "INTEGER", ""), ("tiempo_seg", "REAL", ""), ("gano_musica", "INTEGER", ""), ("fecha", "TEXT (ISO 8601)", "")]); b.append(s)
-    s, _ = table(530, 266, 210, "ajustes", [("clave", "TEXT", "PK"), ("valor", "TEXT", "")]); b.append(s)
-    return svg(760, 394, "".join(b), "Diagrama de la base de datos")
+    s, _ = table(20, 266, 170, "progreso", [("nivel_id", "INTEGER", "PK"), ("desbloqueado", "INTEGER", ""), ("mejor_tiempo", "REAL", "")]); b.append(s)
+    s, _ = table(202, 266, 170, "pendientes", [("id", "INTEGER", "PK"), ("nivel_id", "INTEGER", ""), ("tiempo_seg", "REAL", ""), ("gano_musica", "INTEGER", ""), ("fecha", "TEXT", "")]); b.append(s)
+    s, _ = table(384, 266, 190, "rechazadas", [("id", "INTEGER", "PK"), ("nivel_id", "INTEGER", ""), ("tiempo_seg", "REAL", ""), ("gano_musica", "INTEGER", ""), ("fecha", "TEXT", ""), ("motivo", "TEXT", ""), ("fecha_rechazo", "TEXT", "")]); b.append(s)
+    s, _ = table(586, 266, 154, "ajustes", [("clave", "TEXT", "PK"), ("valor", "TEXT", "")]); b.append(s)
+    b.append(text(663, 340, "Fechas en UTC,", 9.5, fill=QUIET, anchor="middle", italic=True))
+    b.append(text(663, 354, "texto ISO 8601", 9.5, fill=QUIET, anchor="middle", italic=True))
+    return svg(760, 432, "".join(b), "Diagrama de la base de datos")
 
 
 # ---------- Arquitectura ----------
@@ -331,7 +334,7 @@ def net():
 # ---------- Gantt contra Git ----------
 
 def gantt():
-    d0, d1 = date(2026, 9, 22), date(2026, 11, 20)
+    d0, d1 = date(2026, 9, 22), date(2026, 12, 9)
     x0, x1 = 290, 730
     X = lambda d: x0 + (d - d0).days / (d1 - d0).days * (x1 - x0)
     phases = [
@@ -344,7 +347,7 @@ def gantt():
         ("7. Datos locales (SQLite)", date(2026, 11, 16), date(2026, 11, 16)),
         ("8. Servidor, MySQL y Docker", date(2026, 11, 16), date(2026, 11, 16)),
         ("9. Login, ranking e idiomas", date(2026, 11, 16), date(2026, 11, 16)),
-        ("10. Pruebas, CI, builds, memoria", date(2026, 11, 16), date(2026, 11, 16)),
+        ("10. Pruebas, CI, builds, memoria", date(2026, 11, 16), date(2026, 12, 7)),
     ]
     top, rh = 58, 27
     bottom = top + rh * len(phases)
@@ -365,13 +368,14 @@ def gantt():
             b.append(f"<path d='M{x:.1f} {y - 7}l7 7l-7 7l-7 -7z' fill='{TEAL}'/>")
         else:
             b.append(f"<rect x='{X(a):.1f}' y='{y - 6}' width='{max(X(z) - X(a), 6):.1f}' height='12' rx='3' fill='{TEAL}'/>")
-    for d, label in ((date(2026, 10, 9), "Entrega parcial · 9 oct"), (date(2026, 11, 20), "Esta entrega · 20 nov")):
+    for d, label in ((date(2026, 10, 9), "1.ª entrega · 9 oct"), (date(2026, 11, 20), "2.ª entrega · 20 nov"), (date(2026, 12, 7), "Final · 7 dic")):
         x = X(d)
-        b.append(f"<line x1='{x:.1f}' y1='{top - 6}' x2='{x:.1f}' y2='{bottom + 8}' stroke='#6d9b1f' stroke-width='1.5' stroke-dasharray='4 3'/>")
-        # La etiqueta del borde derecho se alinea a la derecha para no salirse del dibujo.
-        b.append(text(round(x, 1), bottom + 22, label, 11.5, "bold", "#4d7a12", "end" if x > x1 - 80 else "middle"))
+        b.append(f"<line x1='{x:.1f}' y1='{top - 6}' x2='{x:.1f}' y2='{bottom + (24 if x > x1 - 80 else 8)}' stroke='#6d9b1f' stroke-width='1.5' stroke-dasharray='4 3'/>")
+        # La etiqueta del borde derecho se baja una línea y se alinea a la derecha para no pisar la anterior.
+        last = x > x1 - 80
+        b.append(text(round(x, 1), bottom + (38 if last else 22), label, 11.5, "bold", "#4d7a12", "end" if last else "middle"))
     b.append(text(20, top - 14, "Fase (fechas de sus commits)", 10, "bold", TEAL))
-    return svg(760, bottom + 34, "".join(b), "Diagrama de Gantt contrastado con Git")
+    return svg(760, bottom + 48, "".join(b), "Diagrama de Gantt contrastado con Git")
 
 
 # ---------- Logo de portada ----------

@@ -108,7 +108,7 @@ TECH = [
     ("UT", "#222c2e", "Unity Test Framework", "NUnit integrado en el editor de Unity.", "62 pruebas del juego en modo editor, dos de ellas contra la API real."),
     ("xU", "#5e2750", "xUnit y Testcontainers", "Framework de pruebas de .NET y contenedores desechables para pruebas.", "34 pruebas de integración de la API contra un MySQL real que se crea y se destruye en cada ejecución."),
     ("Git", "#f05133", "Git, GitHub y Git LFS", "Control de versiones, repositorio remoto y almacenamiento de archivos grandes.", "Historial con un commit por fase; música, texturas, modelos y niveles en LFS."),
-    ("CI", "#2088ff", "GitHub Actions y GameCI", "Integración continua en la nube y acciones específicas para Unity.", "Prevista para la entrega final: compilar y probar el servidor y el juego en cada cambio."),
+    ("CI", "#2088ff", "GitHub Actions y GameCI", "Integración continua en la nube y acciones específicas para Unity.", "Workflow del servidor en cada cambio (compilar, pruebas contra MySQL e imagen Docker) y del juego a petición (pruebas y builds de Android y Windows)."),
     ("CF", "#f38020", "Cloudflare Tunnel", "Túnel HTTPS gratuito hacia un servidor local.", "Probar el juego en un Android real con datos móviles contra el servidor del PC."),
     ("TMP", "#3a3a3a", "TextMesh Pro y JetBrains Mono", "Sistema de texto de Unity y fuente monoespaciada (SIL Open Font License).", "Textos del menú y de la interfaz online con estética de terminal."),
 ]
@@ -181,7 +181,7 @@ def build(pages=None, markers=True):
     # Una tabla corta y su título van juntos en la misma página.
     def keep(m):
         return f"<div class='keep'>{m.group(0)}</div>" if m.group(0).count('<tr') <= 10 else m.group(0)
-    doc = re.sub(r"<table(?: class=\"(?!cu)[^\"]*\")?>(?:(?!<table).)*?</table>\s*<p class=\"cap\">.*?</p>", keep, doc, flags=re.S)
+    doc = re.sub(r"<table(?: class=\"(?!cu|dec)[^\"]*\")?>(?:(?!<table).)*?</table>\s*<p class=\"cap\">.*?</p>", keep, doc, flags=re.S)
 
     entries = []  # (kind, level, text, key)
     counters = {"FIG": 0, "TAB": 0}
