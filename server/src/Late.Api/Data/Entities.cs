@@ -23,6 +23,18 @@ public class Level
     public string Name { get; set; } = "";
     public int Order { get; set; }
 
+    /// <summary>
+    /// Tiempo mínimo posible: distancia en línea recta de la salida a la meta entre la velocidad del
+    /// nivel, con un 5 % de margen. Por el laberinto real siempre se tarda más.
+    /// </summary>
+    public decimal MinSeconds { get; set; }
+
+    /// <summary>
+    /// Lo que suena la canción desde el punto en que empieza en el nivel. Una victoria (llegar con la
+    /// música sonando) no puede tardar más.
+    /// </summary>
+    public decimal MusicSeconds { get; set; }
+
     public List<Run> Runs { get; set; } = new();
 }
 

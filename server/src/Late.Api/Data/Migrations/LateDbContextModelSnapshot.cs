@@ -26,6 +26,16 @@ namespace Late.Api.Data.Migrations
                         .HasColumnType("int")
                         .HasColumnName("id");
 
+                    b.Property<decimal>("MinSeconds")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)")
+                        .HasColumnName("min_seg");
+
+                    b.Property<decimal>("MusicSeconds")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)")
+                        .HasColumnName("musica_seg");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -47,12 +57,16 @@ namespace Late.Api.Data.Migrations
                         new
                         {
                             Id = 1,
+                            MinSeconds = 37.00m,
+                            MusicSeconds = 278.99m,
                             Name = "Run0",
                             Order = 0
                         },
                         new
                         {
                             Id = 2,
+                            MinSeconds = 9.50m,
+                            MusicSeconds = 107.24m,
                             Name = "Run1",
                             Order = 1
                         });

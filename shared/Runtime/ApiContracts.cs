@@ -56,11 +56,46 @@ namespace Late.Shared
         /// <summary>Partidas que ya estaban guardadas (reenvíos). No es un error: el cliente puede borrarlas.</summary>
         public int AlreadyStored { get; set; }
 
-        /// <summary>
-        /// Partidas inválidas (nivel inexistente, tiempo imposible, fecha futura). No se guardan y
-        /// reenviarlas no cambiaría nada, así que el cliente también puede borrarlas de pendientes.
-        /// </summary>
+        /// <summary>Partidas inválidas: no se guardan. El detalle de cada una está en <see cref="RejectedRuns"/>.</summary>
         public int Rejected { get; set; }
+
+        /// <summary>
+        /// Qué partidas se han rechazado y por qué. Reenviarlas daría el mismo resultado, así que el
+        /// cliente las saca de pendientes, pero las conserva aparte y avisa al jugador.
+        /// </summary>
+        public List<RejectedRun> RejectedRuns { get; set; } = new List<RejectedRun>();
+    }
+
+    /// <summary>Una partida rechazada por el servidor.</summary>
+    public class RejectedRun
+    {
+        /// <summary>Posición de la partida en <see cref="SubmitRunsRequest.Runs"/> (desde 0).</summary>
+        public int Index { get; set; }
+
+        /// <summary>Uno de los códigos de <see cref="RejectReasons"/>.</summary>
+        public string Reason { get; set; }
+    }
+
+    /// <summary>Motivos de rechazo de una partida. Son códigos fijos: el juego los traduce.</summary>
+    public static class RejectReasons
+    {
+        /// <summary>El nivel no existe.</summary>
+        public const string UnknownLevel = "unknown_level";
+
+        /// <summary>Tiempo cero, negativo o de más de una hora.</summary>
+        public const string InvalidTime = "invalid_time";
+
+        /// <summary>La fecha de la partida es posterior a la del servidor (con 5 minutos de margen).</summary>
+        public const string FutureDate = "future_date";
+
+        /// <summary>Más rápido que el mínimo posible del nivel.</summary>
+        public const string TooFast = "too_fast";
+
+        /// <summary>Marcada como victoria, pero tarda más de lo que dura la canción.</summary>
+        public const string WinAfterMusic = "win_after_music";
+
+        /// <summary>El nivel está bloqueado: la cuenta no ha ganado el anterior.</summary>
+        public const string LevelLocked = "level_locked";
     }
 
     /// <summary>Progreso de un nivel para la cuenta.</summary>

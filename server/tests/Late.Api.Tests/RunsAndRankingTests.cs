@@ -91,7 +91,7 @@ public class RunsAndRankingTests(ApiFixture fixture) : ApiTestBase(fixture)
     }
 
     [Fact]
-    public async Task PartidasImposibles_SeRechazanYElRestoSeGuarda()
+    public async Task PartidasImposibles_SeRechazanConSuMotivoYElRestoSeGuarda()
     {
         HttpClient player = await PlayerAsync("antonio");
 
@@ -104,6 +104,108 @@ public class RunsAndRankingTests(ApiFixture fixture) : ApiTestBase(fixture)
 
         Assert.Equal(1, result.Accepted);
         Assert.Equal(4, result.Rejected);
+        Assert.Equal([1, 2, 3, 4], result.RejectedRuns.Select(r => r.Index));
+        Assert.Equal([RejectReasons.UnknownLevel, RejectReasons.InvalidTime, RejectReasons.InvalidTime, RejectReasons.FutureDate],
+            result.RejectedRuns.Select(r => r.Reason));
+    }
+
+    // ---------- Tiempos posibles ----------
+
+    [Theory]
+    [InlineData(0, 36.99, true)]   // Run0: mínimo 37 s
+    [InlineData(0, 5, false)]      // también perdiendo: no se puede llegar antes
+    [InlineData(1, 9.49, true)]    // Run1: mínimo 9,5 s
+    public async Task MasRapidoQueElMinimoDelNivel_SeRechaza(int level, double seconds, bool won)
+    {
+        HttpClient player = await PlayerAsync("antonio");
+        if (level > 0) await SubmitAsync(player, Run(level - 1, 60, true, Day.AddHours(-1)));
+
+        SubmitRunsResponse result = await SubmitAsync(player, Run(level, seconds, won, Day));
+
+        Assert.Equal(0, result.Accepted);
+        Assert.Equal(RejectReasons.TooFast, Assert.Single(result.RejectedRuns).Reason);
+    }
+
+    [Fact]
+    public async Task JustoEnElMinimo_SeAcepta()
+    {
+        HttpClient player = await PlayerAsync("antonio");
+
+        SubmitRunsResponse result = await SubmitAsync(player, Run(0, 37, true, Day));
+
+        Assert.Equal(1, result.Accepted);
+    }
+
+    [Fact]
+    public async Task VictoriaQueDuraMasQueLaCancion_SeRechaza()
+    {
+        HttpClient player = await PlayerAsync("antonio");
+
+        // Run0: la canción suena 278,99 s (+1 s de margen).
+        SubmitRunsResponse result = await SubmitAsync(player,
+            Run(0, 279.5, true, Day),               // dentro del margen
+            Run(0, 300, true, Day.AddMinutes(1)),   // imposible ganando
+            Run(0, 300, false, Day.AddMinutes(2))); // perdiendo sí puede tardar más
+
+        Assert.Equal(2, result.Accepted);
+        RejectedRun rejected = Assert.Single(result.RejectedRuns);
+        Assert.Equal(1, rejected.Index);
+        Assert.Equal(RejectReasons.WinAfterMusic, rejected.Reason);
+    }
+
+    // ---------- Desbloqueo de niveles ----------
+
+    [Fact]
+    public async Task NivelBloqueado_SeRechaza()
+    {
+        HttpClient player = await PlayerAsync("antonio");
+
+        SubmitRunsResponse result = await SubmitAsync(player,
+            Run(0, 70, false, Day),                 // perder Run0 no desbloquea Run1
+            Run(1, 50, true, Day.AddMinutes(1)));
+
+        Assert.Equal(1, result.Accepted);
+        RejectedRun rejected = Assert.Single(result.RejectedRuns);
+        Assert.Equal(1, rejected.Index);
+        Assert.Equal(RejectReasons.LevelLocked, rejected.Reason);
+        Assert.Empty((await RankingAsync(1)).Entries);
+    }
+
+    [Fact]
+    public async Task GanarElAnteriorEnElMismoEnvio_Desbloquea()
+    {
+        HttpClient player = await PlayerAsync("antonio");
+
+        // Sin conexión se jugaron las dos; el orden del envío no importa.
+        SubmitRunsResponse result = await SubmitAsync(player,
+            Run(1, 50, true, Day.AddMinutes(5)),
+            Run(0, 60, true, Day));
+
+        Assert.Equal(2, result.Accepted);
+        Assert.Empty(result.RejectedRuns);
+    }
+
+    [Fact]
+    public async Task GanadoEnUnEnvioAnterior_Desbloquea()
+    {
+        HttpClient player = await PlayerAsync("antonio");
+        await SubmitAsync(player, Run(0, 60, true, Day));
+
+        SubmitRunsResponse result = await SubmitAsync(player, Run(1, 50, true, Day.AddDays(1)));
+
+        Assert.Equal(1, result.Accepted);
+    }
+
+    [Fact]
+    public async Task ElDesbloqueoEsDeCadaCuenta()
+    {
+        HttpClient ana = await PlayerAsync("ana");
+        HttpClient bea = await PlayerAsync("bea");
+        await SubmitAsync(ana, Run(0, 60, true, Day));
+
+        SubmitRunsResponse result = await SubmitAsync(bea, Run(1, 50, true, Day.AddMinutes(1)));
+
+        Assert.Equal(RejectReasons.LevelLocked, Assert.Single(result.RejectedRuns).Reason);
     }
 
     [Theory]
@@ -139,7 +241,7 @@ public class RunsAndRankingTests(ApiFixture fixture) : ApiTestBase(fixture)
 
         await SubmitAsync(ana, Run(0, 58, true, Day), Run(0, 51.5, true, Day.AddMinutes(1)), Run(0, 40, false, Day.AddMinutes(2)));
         await SubmitAsync(bea, Run(0, 53, true, Day));
-        await SubmitAsync(carlos, Run(0, 45, false, Day), Run(1, 30, true, Day)); // en Run0 nunca ganó
+        await SubmitAsync(carlos, Run(0, 45, false, Day), Run(1, 30, true, Day)); // en Run0 nunca ganó (Run1 se rechaza: bloqueado)
 
         RankingResponse ranking = await RankingAsync(0);
 
