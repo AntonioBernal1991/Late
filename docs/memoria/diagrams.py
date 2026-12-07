@@ -365,10 +365,11 @@ def gantt():
             b.append(f"<path d='M{x:.1f} {y - 7}l7 7l-7 7l-7 -7z' fill='{TEAL}'/>")
         else:
             b.append(f"<rect x='{X(a):.1f}' y='{y - 6}' width='{max(X(z) - X(a), 6):.1f}' height='12' rx='3' fill='{TEAL}'/>")
-    for d, label in ((date(2026, 10, 9), "Entrega parcial · 9 oct"), (date(2026, 11, 17), "Esta entrega · 17 nov")):
+    for d, label in ((date(2026, 10, 9), "Entrega parcial · 9 oct"), (date(2026, 11, 20), "Esta entrega · 20 nov")):
         x = X(d)
         b.append(f"<line x1='{x:.1f}' y1='{top - 6}' x2='{x:.1f}' y2='{bottom + 8}' stroke='#6d9b1f' stroke-width='1.5' stroke-dasharray='4 3'/>")
-        b.append(text(round(x, 1), bottom + 22, label, 11.5, "bold", "#4d7a12", "middle"))
+        # La etiqueta del borde derecho se alinea a la derecha para no salirse del dibujo.
+        b.append(text(round(x, 1), bottom + 22, label, 11.5, "bold", "#4d7a12", "end" if x > x1 - 80 else "middle"))
     b.append(text(20, top - 14, "Fase (fechas de sus commits)", 10, "bold", TEAL))
     return svg(760, bottom + 34, "".join(b), "Diagrama de Gantt contrastado con Git")
 

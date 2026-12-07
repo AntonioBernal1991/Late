@@ -74,7 +74,7 @@
 <section class="page">
   <h1 class="toc">Introducción</h1>
   <h2 class="toc">Principales funciones</h2>
-  <ul>
+  <ul class="tight">
     <li><strong>Carrera contra la música.</strong> El jugador avanza solo por el laberinto y gira 90° con A/D o deslizando el dedo. Si cruza la meta mientras suena la canción, gana; si la canción termina antes, pierde, aunque puede seguir hasta la salida vigilado por un ojo cuya pupila se dilata al acercarse.</li>
     <li><strong>Niveles progresivos.</strong> Ganar un nivel desbloquea el siguiente, que es más rápido (Run0 a velocidad 9, Run1 a 22) y añade mecánicas como la llave escondida y la puerta cerrada.</li>
     <li><strong>Generador procedural de niveles.</strong> Integrado en el editor de Unity: genera un laberinto por módulos a partir de una semilla, lo hornea como prefab para ajustarlo a mano y lo optimiza para el móvil.</li>
@@ -407,7 +407,7 @@
 
   <h2 class="toc">Planificación inicial y final</h2>
   <p>La planificación inicial estimó 213 horas en diez fases. La tabla compara la estimación con el tiempo real dedicado a cada fase y su desviación.</p>
-  <table class="num num2">
+  <table class="num num2 compact">
     <thead><tr><th>Fase</th><th>Requisitos</th><th>Estimación (h)</th><th>Real (h)</th><th>Desviación (h)</th></tr></thead>
     <tbody>
       <tr><td>1. Análisis, anteproyecto y planificación</td><td>—</td><td>6</td><td>5</td><td>−1</td></tr>
@@ -468,7 +468,7 @@
   <h2 class="toc">Diagrama de Gantt</h2>
   <p>El diagrama sitúa cada fase en el tiempo según las fechas de sus commits en Git, de modo que se puede contrastar con el historial del repositorio, con el RFTP y con los casos de uso.</p>
   <figure>{{SVG:gantt}}<figcaption>{{FIG:Diagrama de Gantt contrastado con los commits de Git}}</figcaption></figure>
-  <table>
+  <table class="compact">
     <thead><tr><th>Fecha</th><th>Commit</th><th>Contenido</th></tr></thead>
     <tbody>{{GITLOG}}</tbody>
   </table>

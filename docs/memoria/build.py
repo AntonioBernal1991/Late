@@ -34,10 +34,14 @@ td.wip { color: #a35a00; font-weight: bold; white-space: nowrap; }
 table.num td:not(:first-child), table.num th:not(:first-child) { text-align: right; white-space: nowrap; }
 table.num2 td:nth-child(2), table.num2 th:nth-child(2) { text-align: left; white-space: normal; }
 table.dec { font-size: 8.8pt; } table.dec td:first-child { width: 27%; font-weight: bold; color: #1f3a3d; } table.dec td:nth-child(2) { width: 38%; }
+.keep { break-inside: avoid; page-break-inside: avoid; }
+ul.tight li { margin-bottom: 1.5pt; }
+table.compact td, table.compact th { padding: 2.5pt 6pt; }
 table.req2 td:nth-child(odd) { font-weight: bold; color: #1f3a3d; width: 40px; background: #f6f9f4; }
 tr.total td { font-weight: bold; background: #f6f9f4; }
 td.pend { background: #fff3c4; color: #7a5a00; font-style: italic; }
-.cap { text-align: center; font-size: 8.6pt; font-style: italic; color: #5b6668; margin: 2pt 0 12pt; }
+p, li { orphans: 3; widows: 3; }
+.cap { break-before: avoid; page-break-before: avoid; text-align: center; font-size: 8.6pt; font-style: italic; color: #5b6668; margin: 2pt 0 12pt; }
 figure { margin: 8pt 0 10pt; break-inside: avoid; }
 figure > svg { display: block; }
 figcaption { text-align: center; font-size: 8.6pt; font-style: italic; color: #5b6668; margin-top: 4pt; }
@@ -72,10 +76,10 @@ figure.phone.photo .screen { aspect-ratio: auto; border-width: 4px; }
 .refs p.use { margin-top: 9pt; font-style: italic; color: #5b6668; font-size: 9pt; }
 .small { font-size: 9pt; color: #5b6668; }
 .mk { font-size: 1px; color: #ffffff; }
-.toc-row { display: flex; align-items: baseline; font-size: 10pt; margin: 2.5pt 0; }
+.toc-row { display: flex; align-items: baseline; font-size: 9.8pt; margin: 1.5pt 0; }
 .toc-row .t { white-space: nowrap; }
 .toc-row .dots { flex: 1; border-bottom: 1px dotted #9aa7a6; margin: 0 4pt; transform: translateY(-3pt); }
-.toc-row.l1 { font-weight: bold; margin-top: 6pt; }
+.toc-row.l1 { font-weight: bold; margin-top: 4pt; }
 .toc-row.l2 { padding-left: 14pt; } .toc-row.l3 { padding-left: 28pt; font-size: 9.5pt; }
 .toc-row.fig, .toc-row.tab { font-size: 9.3pt; }
 .cover { height: 252mm; display: flex; flex-direction: column; }
@@ -157,7 +161,7 @@ def hours_fill(doc):
     return doc
 
 
-def build(pages=None):
+def build(pages=None, markers=True):
     doc = open(os.path.join(HERE, "content.html"), encoding="utf-8").read()
     for name, fn in diagrams.ALL.items():
         doc = doc.replace("{{SVG:" + name + "}}", fn())
@@ -174,6 +178,10 @@ def build(pages=None):
     doc = re.sub(r"\{\{PIC:([\w]+)\}\}", lambda m: embed(m.group(1)), doc)
     doc = doc.replace("{{TECH}}", tech_html()).replace("{{GITLOG}}", gitlog_html())
     doc = hours_fill(doc)
+    # Una tabla corta y su título van juntos en la misma página.
+    def keep(m):
+        return f"<div class='keep'>{m.group(0)}</div>" if m.group(0).count('<tr') <= 10 else m.group(0)
+    doc = re.sub(r"<table(?: class=\"(?!cu)[^\"]*\")?>(?:(?!<table).)*?</table>\s*<p class=\"cap\">.*?</p>", keep, doc, flags=re.S)
 
     entries = []  # (kind, level, text, key)
     counters = {"FIG": 0, "TAB": 0}
@@ -184,7 +192,8 @@ def build(pages=None):
         key = f"{kind.lower()}{n}"
         label = ("Ilustración" if kind == "FIG" else "Tabla") + f" {n}: {cap}"
         entries.append((kind.lower(), 0, label, key))
-        return f"<span class='mk'>QQ{key}QQ</span>{html.escape(label)}"
+        mark = f"<span class='mk'>QQ{key}QQ</span>" if markers else ""
+        return f"{mark}{html.escape(label)}"
     # Títulos e ilustraciones/tablas en orden de aparición
     hcount = [0]
     def heading(m):
@@ -192,7 +201,8 @@ def build(pages=None):
         key = f"h{hcount[0]}"
         level = int(m.group(1))
         entries.append(("h", level, re.sub("<[^>]+>", "", m.group(2)), key))
-        return f"<h{level} class=\"toc\"><span class='mk'>QQ{key}QQ</span>{m.group(2)}</h{level}>"
+        mark = f"<span class='mk'>QQ{key}QQ</span>" if markers else ""
+        return f"<h{level} class=\"toc\">{mark}{m.group(2)}</h{level}>"
     token = re.compile(r"<h([123]) class=\"toc\">(.*?)</h\1>|\{\{(FIG|TAB):(.*?)\}\}")
     def any_token(m):
         if m.group(1):
@@ -251,7 +261,17 @@ if __name__ == "__main__":
     pages, n = find_pages(tmp_pdf, keys)
     missing = [k for k in keys if k not in pages]
     print(f"páginas: {n}; marcas encontradas {len(pages)}/{len(keys)}; sin encontrar: {missing}")
+    # Segunda pasada con el índice ya numerado: comprueba que la numeración no se mueve.
     html_path, _ = build(pages)
+    print_pdf(html_path, tmp_pdf)
+    pages2, n2 = find_pages(tmp_pdf, keys)
+    print("índice estable:", pages2 == pages, "páginas:", n2)
+    # PDF final sin las marcas (miden 1 px: quitarlas no mueve nada, pero saldrían al copiar texto).
+    html_path, _ = build(pages, markers=False)
     print_pdf(html_path, OUT_PDF)
-    pages2, n2 = find_pages(OUT_PDF, keys)
-    print("índice estable:", pages2 == pages, "páginas finales:", n2)
+    from pypdf import PdfReader
+    final = PdfReader(OUT_PDF)
+    leftover = sum("QQ" in (p.extract_text() or "").replace(" ", "") for p in final.pages)
+    print("páginas finales:", len(final.pages), "(igual que con marcas:", len(final.pages) == n2, ") páginas con marcas:", leftover)
+    os.remove(tmp_pdf)
+    os.remove(html_path)
