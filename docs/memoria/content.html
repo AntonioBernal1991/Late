@@ -580,7 +580,7 @@
   <p class="cap">{{TAB:Cómo ejecutar las pruebas automáticas}}</p>
 
   <h2 class="toc">Resultados de las pruebas y de la integración continua</h2>
-  <p>Última ejecución completa, el 7 de diciembre de 2026, con el código de la entrega final: <strong>todas las pruebas en verde, sin fallos ni pruebas omitidas</strong>, y la integración continua del servidor en verde en GitHub.</p>
+  <p><strong>El proyecto ha superado todas las pruebas.</strong> En la última ejecución completa, el 7 de diciembre de 2026 y con el código de la entrega final, las 117 pruebas automáticas pasaron sin fallos ni pruebas omitidas, y la integración continua del servidor pasó en verde en GitHub.</p>
   <table class="num num2">
     <thead><tr><th>Batería</th><th>Qué comprueba</th><th>Pruebas</th><th>Resultado</th></tr></thead>
     <tbody>
@@ -633,7 +633,7 @@
 <!-- ===================== CONCLUSIONES ===================== -->
 <section class="page">
   <h1 class="toc">Conclusiones</h1>
-  <p>El proyecto cumple los ocho requisitos del RFTP. El generador procedural permite prototipar un nivel en segundos y la herramienta de optimización lo deja listo para el móvil sin cambiar cómo se ve ni cómo se juega. La idea central funciona: la música es el cronómetro y el juego se mantiene a 60 FPS en un Android real.</p>
+  <p>El proyecto cumple los ocho requisitos del RFTP y supera todas sus pruebas: las 117 automáticas en verde y la integración continua del servidor en verde en GitHub. El generador procedural permite prototipar un nivel en segundos y la herramienta de optimización lo deja listo para el móvil sin cambiar cómo se ve ni cómo se juega. La idea central funciona: la música es el cronómetro y el juego se mantiene a 60 FPS en un Android real.</p>
   <p>La parte online convierte un juego local en uno competitivo sin perder lo que lo hacía jugable en cualquier sitio. Con la cuenta obligatoria, el progreso sigue al jugador entre dispositivos y el ranking es común para todos; y como cada partida se guarda primero en SQLite y el servidor descarta los reenvíos, el juego tolera perder la conexión sin perder datos. La revisión de la entrega parcial llevó a no fiarse del cliente: el servidor valida cada partida con límites medidos en el propio juego, y el juego no descarta sin avisar lo que el servidor rechaza.</p>
   <p>Desde el punto de vista profesional, el proyecto ha supuesto trabajar con una arquitectura completa de varias capas, con datos en el dispositivo y en el servidor, seguridad real (contraseñas con hash, tokens y límite de intentos), despliegue con Docker y una disciplina de pruebas: 117 pruebas automáticas, algunas contra la base de datos real o de punta a punta contra la API, ejecutadas también en integración continua. Varios fallos se encontraron gracias a esas pruebas antes de llegar al jugador, como textos traducidos que no cabían en pantalla o un permiso de Internet que faltaba en Android.</p>
 </section>
