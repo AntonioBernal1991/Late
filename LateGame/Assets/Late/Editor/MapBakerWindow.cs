@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using Late.Generation;
 using UnityEditor;
 using UnityEngine;
@@ -10,13 +11,19 @@ namespace Late.EditorTools
     /// Única herramienta para guardar como prefab lo que genera <see cref="MapGenerator3D"/>.
     /// Hornea la selección: un módulo, varios, o el mapa completo si se selecciona MazeRoot,
     /// el generador o nada. El prefab resultante se puede editar cubo a cubo.
+    /// También puede guardar cada módulo del mapa en su propio prefab (<see cref="BakeModules"/>).
     /// </summary>
     public class MapBakerWindow : EditorWindow
     {
         private const string Title = "Hornear";
         private const string DefaultOutputFolder = "Assets/Late/Levels/Maps";
+        private const string DefaultModulesFolder = "Assets/Late/Levels/Modules";
+
+        // «Module_3» y también las copias hechas a mano en el editor: «Module_3 (1)».
+        private static readonly Regex ModuleName = new Regex(@"^Module_\d+( \(\d+\))?$");
 
         private string _outputFolder = DefaultOutputFolder;
+        private string _modulesFolder = DefaultModulesFolder;
 
         [MenuItem("Late/Generador/Hornear")]
         public static void ShowWindow()
@@ -47,11 +54,24 @@ namespace Late.EditorTools
             }
 
             EditorGUILayout.Space();
+            _modulesFolder = EditorGUILayout.TextField("Carpeta de módulos", _modulesFolder);
+            List<GameObject> modules = ResolveModules();
+            using (new EditorGUI.DisabledScope(modules.Count == 0))
+            {
+                if (GUILayout.Button($"Hornear módulos sueltos ({modules.Count})", GUILayout.Height(28)))
+                {
+                    BakeModules(modules);
+                }
+            }
+
+            EditorGUILayout.Space();
             EditorGUILayout.HelpBox(
                 "1. Entra en Play Mode y deja que se genere el laberinto.\n" +
                 "2. Selecciona un módulo (Module_*) para guardar solo ese, o MazeRoot / MapGenerator " +
                 "(o nada) para guardar el mapa completo.\n" +
-                "3. Nunca sobrescribe: si el nombre ya existe, se añade un número.",
+                "3. «Hornear módulos sueltos» guarda cada módulo de lo seleccionado en su propio prefab. También sirve " +
+                "con un mapa ya horneado, si lo pones en la escena y lo seleccionas.\n" +
+                "4. Nunca sobrescribe: si el nombre ya existe, se añade un número.",
                 MessageType.Info);
         }
 
@@ -118,7 +138,86 @@ namespace Late.EditorTools
                 ? $"Map_seed{generator.Settings.Seed}_modules{generator.Settings.ModuleCount}"
                 : "GeneratedMap";
 
+        /// <summary>
+        /// Módulos de la selección; sin selección (o si no hay ninguno en ella), los del laberinto generado.
+        /// </summary>
+        private static List<GameObject> ResolveModules()
+        {
+            var modules = new List<GameObject>();
+            foreach (GameObject selected in Selection.gameObjects)
+            {
+                if (!EditorUtility.IsPersistent(selected)) CollectModules(selected.transform, modules);
+            }
+            if (modules.Count > 0) return modules;
+
+            MapGenerator3D generator = FindObjectOfType<MapGenerator3D>();
+            if (generator != null && generator.MazeRoot != null) CollectModules(generator.MazeRoot, modules);
+            return modules;
+        }
+
+        /// <summary>Añade los módulos que hay en <paramref name="root"/> (o él mismo, si lo es), sin repetir.</summary>
+        public static void CollectModules(Transform root, List<GameObject> modules)
+        {
+            if (ModuleName.IsMatch(root.name))
+            {
+                if (!modules.Contains(root.gameObject)) modules.Add(root.gameObject);
+                return; // dentro de un módulo solo hay cubos
+            }
+            foreach (Transform child in root)
+            {
+                if (child.gameObject.activeSelf) CollectModules(child, modules);
+            }
+        }
+
         // ---------- Horneado ----------
+
+        private void BakeModules(List<GameObject> modules)
+        {
+            bool stillGenerating = modules.Exists(m =>
+            {
+                MapGenerator3D generator = m.GetComponentInParent<MapGenerator3D>();
+                return generator != null && !generator.IsGenerationComplete;
+            });
+            if (stillGenerating && !EditorUtility.DisplayDialog(Title,
+                    "El laberinto todavía se está generando. ¿Hornear igualmente los módulos que hay?", "Hornear", "Cancelar"))
+            {
+                return;
+            }
+
+            List<string> paths = SaveModules(modules, _modulesFolder);
+            if (paths.Count == 0) return;
+            Debug.Log($"Horneados {paths.Count} módulo(s) sueltos en '{_modulesFolder}'.");
+            EditorGUIUtility.PingObject(AssetDatabase.LoadAssetAtPath<Object>(paths[0]));
+        }
+
+        /// <summary>
+        /// Guarda cada módulo en su propio prefab, centrado en el origen para poder colocarlo donde haga
+        /// falta. Devuelve las rutas creadas.
+        /// </summary>
+        public static List<string> SaveModules(List<GameObject> modules, string outputFolder)
+        {
+            string folder = EnsureFolder(outputFolder);
+            var paths = new List<string>();
+            try
+            {
+                for (int i = 0; i < modules.Count; i++)
+                {
+                    GameObject module = modules[i];
+                    if (EditorUtility.DisplayCancelableProgressBar(Title, module.name, (float)i / modules.Count)) break;
+
+                    string path = AssetDatabase.GenerateUniqueAssetPath($"{folder}/{MakeSafeFileName(module.name)}.prefab");
+                    SavePrefab(module, path, Path.GetFileNameWithoutExtension(path), resetPosition: true);
+                    paths.Add(path);
+                }
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+            }
+            return paths;
+        }
 
         private void Bake(List<BakeTarget> targets)
         {
@@ -146,10 +245,11 @@ namespace Late.EditorTools
         }
 
         /// <summary>Guarda una copia del objeto como prefab, sin tocar el original de la escena.</summary>
-        private static void SavePrefab(GameObject source, string prefabPath, string prefabName)
+        private static void SavePrefab(GameObject source, string prefabPath, string prefabName, bool resetPosition = false)
         {
             GameObject clone = Instantiate(source);
             clone.name = prefabName;
+            if (resetPosition) clone.transform.position = Vector3.zero;
             try
             {
                 PrepareForPrefab(clone.transform);
