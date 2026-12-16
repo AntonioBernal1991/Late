@@ -135,7 +135,7 @@ Los recursos de terceros van en `LateGame/Assets/ThirdParty/`.
 
 El juego envía cada partida (nivel, tiempo, si ganó a la música y fecha). Antes de guardarla, la API comprueba:
 
-- que el tiempo es posible en ese nivel: no menos de lo que se tarda en línea recta de la salida a la meta a la velocidad del nivel (Run0: 37 s, Run1: 9,5 s);
+- que el tiempo es posible en ese nivel: no menos de lo que se tarda en línea recta de la salida a la meta a la velocidad del nivel (Run0: 37 s, Run1: 31 s);
 - que una victoria no dura más que la canción (Run0: 279 s, Run1: 107 s, con 1 s de margen);
 - que el nivel estaba desbloqueado: para Run1 hay que haber ganado Run0 (antes o en el mismo envío);
 - que el nivel existe, el tiempo está entre 0 y 3600 s y la fecha no es futura.

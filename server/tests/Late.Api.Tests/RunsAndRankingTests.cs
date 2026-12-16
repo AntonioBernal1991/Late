@@ -114,7 +114,7 @@ public class RunsAndRankingTests(ApiFixture fixture) : ApiTestBase(fixture)
     [Theory]
     [InlineData(0, 36.99, true)]   // Run0: mínimo 37 s
     [InlineData(0, 5, false)]      // también perdiendo: no se puede llegar antes
-    [InlineData(1, 9.49, true)]    // Run1: mínimo 9,5 s
+    [InlineData(1, 30.99, true)]   // Run1: mínimo 31 s
     public async Task MasRapidoQueElMinimoDelNivel_SeRechaza(int level, double seconds, bool won)
     {
         HttpClient player = await PlayerAsync("antonio");

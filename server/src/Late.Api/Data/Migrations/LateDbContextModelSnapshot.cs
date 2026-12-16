@@ -65,7 +65,7 @@ namespace Late.Api.Data.Migrations
                         new
                         {
                             Id = 2,
-                            MinSeconds = 9.50m,
+                            MinSeconds = 31.00m,
                             MusicSeconds = 107.24m,
                             Name = "Run1",
                             Order = 1

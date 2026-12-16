@@ -41,7 +41,7 @@ Detalles:
   | `win_after_music` | Marcada como victoria, pero dura más que la canción (`niveles.musica_seg` + 1 s) |
   | `level_locked` | La cuenta no ha ganado el nivel anterior (ni antes ni en el mismo envío) |
 
-  Los límites de cada nivel se midieron en el proyecto de Unity: `min_seg` es la distancia en línea recta de la salida a la meta entre la velocidad del nivel, con un 5 % de margen (Run0: 352,5 u a 9 u/s → 37 s; Run1: 228,4 u a 22 u/s → 9,5 s). `musica_seg` es lo que suena la canción desde el segundo en que empieza en el nivel (Run0: 278,99 s; Run1: 107,24 s). Al añadir un nivel se ponen sus límites en `LateDbContext` y se crea una migración.
+  Los límites de cada nivel se midieron en el proyecto de Unity: `min_seg` es la distancia en línea recta de la salida a la meta entre la velocidad del nivel, con un 5 % de margen (Run0: 352,5 u a 9 u/s → 37 s; Run1: 228,4 u a 7 u/s → 31 s). `musica_seg` es lo que suena la canción desde el segundo en que empieza en el nivel (Run0: 278,99 s; Run1: 107,24 s). Al añadir un nivel se ponen sus límites en `LateDbContext` y se crea una migración.
 
 ## Ejecutar
 

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: RunTuning_Run1
   m_EditorClassIdentifier: 
   overrideMoveSpeed: 1
-  moveSpeed: 22
+  moveSpeed: 7
   overrideStopDistance: 0
   stopDistance: 0.15
   overrideTurnDuration: 0
