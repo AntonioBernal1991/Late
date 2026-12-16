@@ -180,13 +180,26 @@ namespace Late.Online
                                    !string.Equals(previousOwner, auth.UserName, StringComparison.OrdinalIgnoreCase);
             Session.SignIn(auth);
 
+            // El menú vuelve a Run0 como al abrir el juego: si no, Jugar seguiría en el nivel que dejó
+            // cargado la sesión anterior, aunque esta cuenta lo tenga bloqueado.
+            if (GameManager.Instance != null) GameManager.Instance.ResetToFirstRun();
+
             if (switchedAccount && _store != null)
             {
                 // Partidas de otra cuenta que no llegaron a enviarse (su sesión caducó sin conexión):
                 // no se pueden atribuir a esta cuenta. No se pierden sin avisar: pasan a rechazadas.
                 _store.RejectPendingResults(_store.LoadPendingResults()
                     .Select(p => new KeyValuePair<int, string>(p.Id, OtherAccountReason)));
+
+                // El progreso de la cuenta anterior se olvida ya, sin esperar al del servidor: mientras
+                // llega, la cuenta nueva solo tiene el primer nivel (y no puede jugar los de la otra).
+                _store.ApplyAccountProgress(0, new Dictionary<int, double>(), replace: true);
+                if (LevelManager.Instance != null) LevelManager.Instance.ReloadProgress();
             }
+
+            // Desde ya, el progreso del dispositivo es de esta cuenta, aunque falle la descarga del servidor:
+            // así la próxima cuenta que entre no lo hereda.
+            _store?.SaveSetting(ProgressOwnerKey, auth.UserName);
             await SyncAndLoadProgressAsync(switchedAccount);
         }
 
@@ -246,6 +259,7 @@ namespace Late.Online
             if (PendingCount > 0) await SyncNowAsync();
             if (PendingCount > 0) return false;
             Session.SignOut();
+            if (GameManager.Instance != null) GameManager.Instance.ResetToFirstRun();
             return true;
         }
     }

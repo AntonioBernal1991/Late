@@ -43,6 +43,32 @@ namespace Late.Tests
         }
 
         [Test]
+        public void NivelDesbloqueado_SeJuegaEseMismo()
+        {
+            Assert.AreEqual(1, RunProgression.PlayableRun(2, 1));
+            Assert.AreEqual(2, RunProgression.PlayableRun(2, 2));
+        }
+
+        [Test]
+        public void NivelBloqueado_SeJuegaElUltimoDesbloqueado()
+        {
+            // Cuenta nueva (solo el primero) con el nivel 2 cargado por la cuenta anterior.
+            Assert.AreEqual(0, RunProgression.PlayableRun(0, 1));
+            Assert.AreEqual(1, RunProgression.PlayableRun(1, 4));
+            Assert.AreEqual(0, RunProgression.PlayableRun(0, -1));
+        }
+
+        [Test]
+        public void AlVolverAlJuego_SeSiguePorElUltimoDesbloqueadoQueExiste()
+        {
+            bool Exists(int run) => run <= 1; // Run0 y Run1
+
+            Assert.AreEqual(0, RunProgression.LastPlayableRun(0, Exists));
+            Assert.AreEqual(1, RunProgression.LastPlayableRun(1, Exists));
+            Assert.AreEqual(1, RunProgression.LastPlayableRun(2, Exists)); // Run1 ganado; Run2 no existe
+        }
+
+        [Test]
         public void AlmacenEnMemoria_GuardaProgresoYResultados()
         {
             var store = new InMemoryProgressStore();

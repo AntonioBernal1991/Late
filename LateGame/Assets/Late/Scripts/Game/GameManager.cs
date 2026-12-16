@@ -76,6 +76,7 @@ namespace Late.Game
         private RunSceneLoader _sceneLoader;
         private LoadingOverlay _overlay;
         private Coroutine _runRoutine;
+        private Coroutine _firstStartRoutine;
         private int _currentRunIndex;
         private string _loadedRunSceneName;
         private bool _runStarted;
@@ -124,26 +125,43 @@ namespace Late.Game
         // ---------- API para los botones de la UI ----------
 
         /// <summary>
-        /// Botón de jugar. La primera vez empieza el nivel actual. Después pasa al siguiente si está
-        /// desbloqueado; si no, repite el actual desde cero.
+        /// Botón de jugar. La primera vez (al abrir el juego o entrar en la cuenta) empieza el último nivel
+        /// desbloqueado. Después pasa al siguiente si está desbloqueado; si no, repite el actual desde cero.
         /// </summary>
         public void StartRun()
         {
             if (!_runStarted)
             {
-                LoadRun(_currentRunIndex, startRun: true);
+                if (_firstStartRoutine == null) _firstStartRoutine = StartCoroutine(StartLastUnlockedRun());
                 return;
             }
 
-            int next = _currentRunIndex + 1;
+            // Nunca se empieza un nivel bloqueado, aunque sea el que está cargado (p. ej. de otra cuenta).
+            int current = PlayableRun(_currentRunIndex);
+
+            int next = current + 1;
             string nextScene = GetRunSceneName(next);
-            bool canAdvance = LevelManager.Instance != null
+            bool canAdvance = current == _currentRunIndex
+                && LevelManager.Instance != null
                 && !string.IsNullOrWhiteSpace(nextScene)
                 && Application.CanStreamedLevelBeLoaded(nextScene)
                 && LevelManager.Instance.IsUnlocked(next);
 
             if (canAdvance) LoadRun(next, startRun: true);
-            else LoadRun(_currentRunIndex, startRun: true, forceReload: true);
+            else LoadRun(current, startRun: true, forceReload: current == _currentRunIndex);
+        }
+
+        /// <summary>
+        /// Espera a que termine la precarga de Run0 (si no, quedaría cargado a la vez que el otro nivel)
+        /// y empieza el último nivel desbloqueado.
+        /// </summary>
+        private IEnumerator StartLastUnlockedRun()
+        {
+            while (_runRoutine != null) yield return null;
+            _firstStartRoutine = null;
+
+            int highest = LevelManager.Instance != null ? LevelManager.Instance.HighestUnlocked : _currentRunIndex;
+            LoadRun(RunProgression.LastPlayableRun(highest, RunExists), startRun: true);
         }
 
         public void StartRun0() => LoadRun(0, startRun: true);
@@ -151,8 +169,28 @@ namespace Late.Game
         /// <summary>Empieza un nivel concreto (selector de niveles).</summary>
         public void StartRunIndex(int runIndex)
         {
+            runIndex = PlayableRun(runIndex);
             LoadRun(runIndex, startRun: true, forceReload: _runStarted && runIndex == _currentRunIndex);
         }
+
+        /// <summary>
+        /// Vuelve al estado de arranque: Run0 cargado detrás del menú, sin empezar y sin música.
+        /// Se llama al entrar o salir de una cuenta, para no seguir en el nivel donde se quedó la anterior.
+        /// </summary>
+        public void ResetToFirstRun()
+        {
+            BackgroundMusicPlayer music = BackgroundMusicPlayer.Instance;
+            if (music != null) music.StopMusic();
+            if (disableMusicOnAwake && musicManagerRoot != null) musicManagerRoot.SetActive(false);
+
+            // Si Run0 ya está cargado se recarga entero (llave, puerta, ojo... como recién empezado).
+            bool run0Loaded = _loadedRunSceneName == GetRunSceneName(0);
+            _runStarted = false;
+            LoadRun(0, startRun: false, forceReload: run0Loaded);
+        }
+
+        private int PlayableRun(int runIndex) =>
+            LevelManager.Instance != null ? RunProgression.PlayableRun(LevelManager.Instance.HighestUnlocked, runIndex) : runIndex;
 
         // ---------- Fin de partida ----------
 
@@ -176,6 +214,13 @@ namespace Late.Game
         {
             _overlay.ShowImmediate();
             ResetCameraFov();
+
+            // Una carga nueva anula el «jugar» que estuviera esperando a la precarga.
+            if (_firstStartRoutine != null)
+            {
+                StopCoroutine(_firstStartRoutine);
+                _firstStartRoutine = null;
+            }
 
             if (_runRoutine != null) StopCoroutine(_runRoutine);
             _runRoutine = StartCoroutine(LoadRunRoutine(Mathf.Max(0, runIndex), startRun, forceReload));
@@ -271,6 +316,13 @@ namespace Late.Game
 
             _runStartTime = Time.time;
             onRunStarted?.Invoke();
+        }
+
+        /// <summary>El nivel existe: su escena está incluida en el juego.</summary>
+        public bool RunExists(int runIndex)
+        {
+            string sceneName = GetRunSceneName(runIndex);
+            return !string.IsNullOrWhiteSpace(sceneName) && Application.CanStreamedLevelBeLoaded(sceneName);
         }
 
         private string GetRunSceneName(int runIndex)

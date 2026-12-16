@@ -7,7 +7,7 @@ namespace Late.Game
     /// <summary>
     /// Progresión de niveles. Al principio solo está desbloqueado el primero; cada vez que se gana
     /// a la música en un nivel se desbloquea el siguiente. Pinta los botones del menú en verde
-    /// (desbloqueado) o rojo (bloqueado).
+    /// (desbloqueado) o rojo (bloqueado, o el nivel todavía no existe).
     /// </summary>
     [DisallowMultipleComponent]
     public class LevelManager : MonoBehaviour
@@ -75,6 +75,9 @@ namespace Late.Game
 
         public bool IsUnlocked(int runIndex) => RunProgression.IsUnlocked(_unlockedUpToIndex, runIndex);
 
+        /// <summary>Índice del último nivel desbloqueado.</summary>
+        public int HighestUnlocked => _unlockedUpToIndex;
+
         private void OnRunFinished(RunResult result)
         {
             if (result.RunIndex < 0) return;
@@ -99,7 +102,9 @@ namespace Late.Game
                 Button button = runButtons[i];
                 if (button == null) continue;
 
-                bool unlocked = IsUnlocked(i);
+                // Ganar el último nivel desbloquea el siguiente aunque no exista: ese no se pinta en verde.
+                bool exists = !Application.isPlaying || GameManager.Instance == null || GameManager.Instance.RunExists(i);
+                bool unlocked = exists && IsUnlocked(i);
                 button.interactable = unlocked;
 
                 if (!TrySetButtonTextColor(button, unlocked ? unlockedTextColor : lockedTextColor) && log)
